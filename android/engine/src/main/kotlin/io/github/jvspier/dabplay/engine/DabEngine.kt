@@ -99,6 +99,7 @@ class DabEngine(
     private val commands = LinkedBlockingDeque<Cmd>()
     private var thread: Thread? = null
     @Volatile private var device: Dongle? = null
+    @Volatile private var stationListSkip = false
 
     fun attach(dev: Dongle) {
         if (thread?.isAlive == true && device?.name == dev.name) return
@@ -140,10 +141,13 @@ class DabEngine(
     /** Back to the listener's station now; this announcement is ignored until its cluster goes quiet. */
     fun skipAnnouncement() = commands.offer(Cmd.SkipAnnouncement)
 
-    /** Next/previous favourite (steering-wheel buttons); falls back to all stations when there are no favourites. */
+    /** Use the all-stations order for next/previous while the Stations section is active. */
+    fun setStationListSkip(enabled: Boolean) { stationListSkip = enabled }
+
+    /** Next/previous in the active browse order; favorites fall back to all stations when none are saved. */
     fun skip(delta: Int) {
         val s = store.state.value
-        val list = s.favouriteStations.ifEmpty { s.stations }
+        val list = if (stationListSkip) s.stations else s.favouriteStations.ifEmpty { s.stations }
         if (list.isEmpty()) return
         val cur = listenerKey()
         val i = list.indexOfFirst { it.key == cur }

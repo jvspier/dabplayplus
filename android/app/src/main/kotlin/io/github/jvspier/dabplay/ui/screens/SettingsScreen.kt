@@ -76,24 +76,18 @@ import com.adamglin.phosphoricons.fill.CaretDown
 import com.adamglin.phosphoricons.fill.Car
 import com.adamglin.phosphoricons.fill.CaretRight
 import com.adamglin.phosphoricons.fill.CaretUp
-import com.adamglin.phosphoricons.fill.Clock
 import com.adamglin.phosphoricons.fill.CircleHalf
 import com.adamglin.phosphoricons.fill.DownloadSimple
 import com.adamglin.phosphoricons.fill.ImageSquare
 import com.adamglin.phosphoricons.fill.Heart
-import com.adamglin.phosphoricons.fill.Layout
 import com.adamglin.phosphoricons.fill.Moon
-import com.adamglin.phosphoricons.fill.Rows
-import com.adamglin.phosphoricons.fill.Sidebar
 import com.adamglin.phosphoricons.fill.SignIn
 import com.adamglin.phosphoricons.fill.SteeringWheel
 import com.adamglin.phosphoricons.fill.Sun
 import com.adamglin.phosphoricons.fill.TrafficCone
 import com.adamglin.phosphoricons.fill.X
-import io.github.jvspier.dabplay.data.ClockFormat
 import io.github.jvspier.dabplay.data.DisplayMode
 import io.github.jvspier.dabplay.data.DriverSide
-import io.github.jvspier.dabplay.data.LayoutVariant
 import io.github.jvspier.dabplay.data.Settings
 import io.github.jvspier.dabplay.data.Snapshot
 import io.github.jvspier.dabplay.logos.LogoStatus
@@ -113,17 +107,16 @@ import io.github.jvspier.dabplay.ui.theme.LocalDabColors
 private val ON_AMBER = Color(0xFF2A1A00)
 
 @Composable
-fun SettingsScreen(s: Settings, db: Snapshot, a: RadioActions, compactTitle: Boolean, logoStatus: LogoStatus = LogoStatus(),
-                   panelFits: Boolean = true) {
+fun SettingsScreen(s: Settings, db: Snapshot, a: RadioActions, compactTitle: Boolean, logoStatus: LogoStatus = LogoStatus()) {
     var editing by rememberSaveable { mutableStateOf(false) }
     AnimatedContent(editing, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "settings") { edit ->
         if (edit) EditFavourites(db, a, compactTitle) { editing = false }
-        else SettingsList(s, db, a, compactTitle, logoStatus, panelFits) { editing = true }
+        else SettingsList(s, db, a, compactTitle, logoStatus) { editing = true }
     }
 }
 
 @Composable
-private fun SettingsList(s: Settings, db: Snapshot, a: RadioActions, compact: Boolean, logoStatus: LogoStatus, panelFits: Boolean,
+private fun SettingsList(s: Settings, db: Snapshot, a: RadioActions, compact: Boolean, logoStatus: LogoStatus,
                          onEditFavourites: () -> Unit) {
     val tile = if (compact) 44.dp else 64.dp
     val segW = if (compact) 104.dp else 120.dp
@@ -145,14 +138,6 @@ private fun SettingsList(s: Settings, db: Snapshot, a: RadioActions, compact: Bo
                 if (s.pureBlackAtNight) "On · black behind everything when it's dark" else "Off · each background has its own night colours") {
                 DabSwitch(s.pureBlackAtNight) { v -> a.updateSettings { it.copy(pureBlackAtNight = v) } }
             }
-            val panelWontFit = s.layout == LayoutVariant.PANEL && !panelFits
-            SettingRow(PhosphorIcons.Fill.Layout, Accent.orange, tile, "Layout",
-                if (panelWontFit) "Panel needs a wider screen: this one shows the bar" else "Player bar at the bottom, or a panel at the side",
-                subtitleLines = if (panelWontFit) 2 else 1) {
-                Segmented(listOf(LayoutVariant.BAR to "Bar", LayoutVariant.PANEL to "Panel"), s.layout, Accent.amber, ON_AMBER,
-                    { v -> a.updateSettings { it.copy(layout = v) } }, optionWidth = segW,
-                    icons = mapOf(LayoutVariant.BAR to PhosphorIcons.Fill.Rows, LayoutVariant.PANEL to PhosphorIcons.Fill.Sidebar))
-            }
             SettingRow(PhosphorIcons.Fill.CornersOut, Accent.orange, tile, "Full screen",
                 if (s.fullScreen) "On · the head unit's bars are hidden; swipe from an edge to show them"
                 else "Off · the head unit's bars stay, the app fits next to them") {
@@ -162,12 +147,8 @@ private fun SettingsList(s: Settings, db: Snapshot, a: RadioActions, compact: Bo
                 Segmented(listOf(DriverSide.LEFT to "Left", DriverSide.RIGHT to "Right"), s.driverSide, Accent.amber, ON_AMBER,
                     { v -> a.updateSettings { it.copy(driverSide = v) } }, optionWidth = segW)
             }
-            SettingRow(PhosphorIcons.Fill.Clock, Accent.blue, tile, "Clock", "System follows the Android setting") {
-                Segmented(listOf(ClockFormat.SYSTEM to "System", ClockFormat.H12 to "12h", ClockFormat.H24 to "24h"), s.clock, Accent.amber, ON_AMBER,
-                    { v -> a.updateSettings { it.copy(clock = v) } }, optionWidth = segW)
-            }
             Section("Favorites & radio")
-            SettingRow(PhosphorIcons.Fill.Heart, Accent.pink, tile, "Edit favorites", "${db.favourites.size} of ${StationStore.MAX_FAVOURITES} · or long-press a tile on Home and drag it", onClick = onEditFavourites) {
+            SettingRow(PhosphorIcons.Fill.Heart, Accent.pink, tile, "Edit favorites", "${db.favourites.size} of ${StationStore.MAX_FAVOURITES} · or long-press a tile on Favorites and drag it", onClick = onEditFavourites) {
                 Icon(PhosphorIcons.Fill.CaretRight, null, tint = LocalDabColors.current.neutral400, modifier = Modifier.size(30.dp))
             }
             SettingRow(PhosphorIcons.Fill.ArrowsClockwise, Accent.orange, tile, "Follow station", "Switch to a stronger signal of the same station") {

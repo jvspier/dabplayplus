@@ -10,8 +10,9 @@ agreed but not built yet is marked **planned**.
 - Landscape head units; design baseline 1280×720, scales to other sizes (`ui/Adaptive.kt`): Android's window size
   classes (androidx.window `window-core`) pick the size the design is drawn at: 0.75× on a compact-height window
   (under 480 dp: a phone in landscape), as designed from 480 to 899 dp (the Dudu3, 1024×600 units, tablets), 1.25× from
-  900 dp. Within a class the rail's tabs, the Home tiles, the side panel and the Settings rows size themselves from the
-  space they get; the side-panel layout falls back to the bar where the screens next to it would be under 480 dp wide.
+  900 dp. Within a class the rail's tabs, the Favorites tiles, the side panel and the Settings rows size themselves
+  from the space they get; the side-panel layout falls back to the mini-player bar where the screens next to it would be
+  under 480 dp wide. The side panel has a floating, rounded silhouette.
 - **Offline first**: DAB reception needs no internet. Station logos are downloaded when online and cached; nothing
   breaks without them.
 - **Pure Kotlin, no native code**: one APK for every ABI and no GPL dependencies. AAC goes through the platform's
@@ -22,8 +23,8 @@ agreed but not built yet is marked **planned**.
 ## Big picture
 
 ```
- ┌──────────────── app: MainActivity + Compose UI (AppShell, 5 screens) ─────────────────┐
- │ Home · Stations · Now playing · Recent · Settings      bar/panel layout, driver side   │
+ ┌──────────────── app: MainActivity + Compose UI (AppShell) ────────────────────────────┐
+ │ Favorites · Stations · Now playing · Settings       side panel, driver side            │
  └──────────▲──────────────── EngineState (StateFlow) ───────────────────▲────────────────┘
             │ MediaController                                            │ state, slides, text
  ┌──────────┴── playback: RadioService (Media3 MediaSessionService) ─────┴────────────────┐
@@ -112,7 +113,8 @@ dongle family is a new kind and a line there.
   the SId's country digit and the device's country (`EccGuess`).
 
 ## Playback and tuning flow
-1. A tap or steering-wheel key → `DabEngine.play(key)` (a command on the USB thread's queue).
+1. A station tap or steering-wheel skip → `DabEngine.play(key)` (a command on the USB thread's queue). Skip follows the
+   active browse section: ordered favourites on Favorites, the full station list on Stations.
 2. Same ensemble: stop the sub-channel, start the new one (no retune), 0.6–0.9 s to audio. Another ensemble: tune
    first, ≈ 0.8 s more.
 3. MSC → `SuperframeDecoder` (or `Mp2Framer`) → `AudioPlayer`; PAD → DLS / slides → `EngineState` → UI and media
@@ -139,9 +141,9 @@ dongle family is a new kind and a line there.
   stops in deep sleep and never wakes the unit) sees `elapsedRealtime − uptimeMillis` jump by 10 s or more, and if the
   unit is still awake 3 s later (not a moment's wake-up, like the car starting to charge) it opens the app and resumes,
   with Resume last station on.
-- Back never leaves the app by accident (another tab → Home; Home → nothing).
-- System bars (Settings → Full screen, `MainActivity.applySystemBars`), the standard Android way: on, they're hidden
-  (`WindowInsetsControllerCompat`, swipe from an edge shows them for a moment), and hidden again whenever the window
+- Back never leaves the app by accident (another tab → Favorites; Favorites → nothing).
+- System bars (Settings → Full screen, off by default, `MainActivity.applySystemBars`), the standard Android way: on,
+  they're hidden (`WindowInsetsControllerCompat`, swipe from an edge shows them for a moment), and hidden again whenever the window
   gets focus back, because Android shows them after another app, the USB prompt or a share screen (issue #2). Off,
   they stay. Either way AppShell pads the content by the bars that are on screen (`WindowInsets.systemBars`; hidden
   bars and swiped-in ones take no space), so a head unit that shows its bars anyway never covers the app. Before

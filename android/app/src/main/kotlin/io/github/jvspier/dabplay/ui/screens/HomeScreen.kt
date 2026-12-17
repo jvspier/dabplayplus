@@ -69,7 +69,6 @@ import io.github.jvspier.dabplay.ui.EmptyHint
 import io.github.jvspier.dabplay.ui.NOT_RESPONDING
 import io.github.jvspier.dabplay.ui.UNSUPPORTED_DONGLE
 import io.github.jvspier.dabplay.ui.RadioActions
-import io.github.jvspier.dabplay.ui.ScreenTitle
 import io.github.jvspier.dabplay.ui.components.HeartIcon
 import io.github.jvspier.dabplay.ui.components.StationLogo
 import io.github.jvspier.dabplay.ui.components.Waveform
@@ -81,7 +80,6 @@ import io.github.jvspier.dabplay.ui.theme.LocalDabColors
 @Composable
 fun HomeScreen(e: EngineState, db: Snapshot, a: RadioActions, compactTitle: Boolean, onBrowse: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle("Favorites", compactTitle)
         val favs = db.favouriteStations
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {

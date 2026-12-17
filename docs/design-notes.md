@@ -1,5 +1,13 @@
 # Design notes (input for the Android design session)
 
+## Current UI direction (owner, 2026-12-16)
+- The main menu has three icon-only destinations: Favorites (heart), Stations (list), and Settings (cog). Recent is no
+  longer in the menu; Now playing opens from the side-player panel (or mini-player in the narrow-window fallback).
+- Use the side-player panel whenever it fits; retain the mini-player bar only as the narrow-window fallback. Round and
+  inset the panel so it appears to float. Remove the rail clock and fading separator.
+- Keep the Full screen switch, but default it off. Remove the layout and clock-format selectors.
+- MediaSession next/previous follows the active browse section: all stations on Stations, ordered favorites on Favorites.
+
 Design reference: the Claude Design export (`design_handoff_radio_head_unit/`, kept locally, not in the repo: layouts 1a "tiles + mini player" and
 1b "docked player panel", five screens, Night/Day themes; README has all tokens and sizes). It was generated
 from a *streaming radio* brief, so some parts need DAB equivalents. Collect decisions here; settle them in the

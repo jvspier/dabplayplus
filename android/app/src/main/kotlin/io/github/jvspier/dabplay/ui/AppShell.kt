@@ -14,7 +14,6 @@ import io.github.jvspier.dabplay.core.Announcement
 import io.github.jvspier.dabplay.engine.AnnouncementInfo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,16 +68,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
-import com.adamglin.phosphoricons.fill.ClockCounterClockwise
+import com.adamglin.phosphoricons.fill.Heart
 import com.adamglin.phosphoricons.fill.GearSix
-import com.adamglin.phosphoricons.fill.House
-import com.adamglin.phosphoricons.fill.Radio
+import com.adamglin.phosphoricons.fill.ListBullets
 import com.adamglin.phosphoricons.fill.SkipBack
 import com.adamglin.phosphoricons.fill.SkipForward
 import com.adamglin.phosphoricons.fill.Play
 import io.github.jvspier.dabplay.core.Reception
 import io.github.jvspier.dabplay.data.DriverSide
-import io.github.jvspier.dabplay.data.LayoutVariant
 import io.github.jvspier.dabplay.data.Recent
 import io.github.jvspier.dabplay.data.ServiceKey
 import io.github.jvspier.dabplay.data.Settings
@@ -93,7 +90,6 @@ import io.github.jvspier.dabplay.ui.components.pressable
 import io.github.jvspier.dabplay.ui.components.rememberSlide
 import io.github.jvspier.dabplay.ui.screens.HomeScreen
 import io.github.jvspier.dabplay.ui.screens.NowPlayingScreen
-import io.github.jvspier.dabplay.ui.screens.RecentScreen
 import io.github.jvspier.dabplay.ui.screens.SettingsScreen
 import io.github.jvspier.dabplay.ui.screens.StationsScreen
 import io.github.jvspier.dabplay.ui.theme.Accent
@@ -104,12 +100,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 enum class Tab(val label: String, val color: Color, val icon: ImageVector) {
-    HOME("Home", Accent.blue, PhosphorIcons.Fill.House),
-    STATIONS("Stations", Accent.amber, PhosphorIcons.Fill.Radio),
+    HOME("Favorites", Accent.pink, PhosphorIcons.Fill.Heart),
+    STATIONS("Stations", Accent.amber, PhosphorIcons.Fill.ListBullets),
     PLAYING("Playing", Accent.orange, PhosphorIcons.Fill.Play),        // a play triangle: a waveform wasn't read as "now playing" (owner, 2026-10-18)
-    RECENT("Recent", Accent.green, PhosphorIcons.Fill.ClockCounterClockwise),
     SETTINGS("Settings", Accent.lavender, PhosphorIcons.Fill.GearSix),
 }
+
+private val NAV_TABS = listOf(Tab.HOME, Tab.STATIONS, Tab.SETTINGS)
 
 /** Everything the UI can ask the radio to do. */
 class RadioActions(
@@ -131,13 +128,20 @@ class RadioActions(
     /** A name for the file, and saving it where the user picked (Storage Access Framework). */
     val diagnosticsFileName: () -> String = { "dabplay-diagnostics.txt" },
     val saveDiagnostics: (android.net.Uri) -> Unit = {},
+    val setStationListSkip: (Boolean) -> Unit = {},
 )
 
 @Composable
 fun AppShell(engine: EngineState, db: Snapshot, settings: Settings, actions: RadioActions, logoStatus: LogoStatus = LogoStatus()) {
-    val c = LocalDabColors.current
     var tab by rememberSaveable { mutableStateOf(if (db.favourites.isEmpty() && db.stations.isNotEmpty()) Tab.STATIONS else Tab.HOME) }
     val saved = rememberSaveableStateHolder()
+    LaunchedEffect(tab) {
+        when (tab) {
+            Tab.HOME -> actions.setStationListSkip(false)
+            Tab.STATIONS -> actions.setStationListSkip(true)
+            else -> Unit
+        }
+    }
     // Back never leaves the radio by accident (the system bar slides in over the mini player): another tab → Home,
     // Home → nothing; leaving is the head unit's home button (owner, 2026-10-01). Edit favourites has its own Back.
     BackHandler { if (tab != Tab.HOME) tab = Tab.HOME }
@@ -146,7 +150,7 @@ fun AppShell(engine: EngineState, db: Snapshot, settings: Settings, actions: Rad
     // the Now-playing glow fades in over the whole screen (not just the content column), 300ms
     val npGlow = animateFloatAsState(if (tab == Tab.PLAYING) 1f else 0f, tween(300), label = "npGlow")
     AdaptiveSizing {
-    CompositionLocalProvider(LocalClockFormat provides settings.clock, LocalNow provides rememberNow()) {
+    CompositionLocalProvider(LocalNow provides rememberNow()) {
     Box(Modifier.fillMaxSize()) {
         PageBackground { npGlow.value }
         // everything fits inside the head unit's bars that are on screen (Full screen off, or a unit that shows them
@@ -156,7 +160,7 @@ fun AppShell(engine: EngineState, db: Snapshot, settings: Settings, actions: Rad
         // would be too narrow to read (a 1280×720 unit at a higher density is 853 dp wide), the bar layout is used
         val panelW = minOf(PANEL_W, (maxWidth - RAIL_W) * 0.42f).coerceAtLeast(PANEL_MIN_W)
         val panelFits = maxWidth - RAIL_W - panelW >= PANEL_CONTENT_MIN
-        val panelLayout = settings.layout == LayoutVariant.PANEL && panelFits
+        val panelLayout = panelFits
         val showPanel = panelLayout && tab != Tab.PLAYING
         val showBar = !panelLayout && tab != Tab.PLAYING
         Row(Modifier.fillMaxSize()) {
@@ -172,8 +176,7 @@ fun AppShell(engine: EngineState, db: Snapshot, settings: Settings, actions: Rad
                                     Tab.HOME -> HomeScreen(engine, db, actions, compactTitle = panelLayout, onBrowse = { tab = Tab.STATIONS })
                                     Tab.STATIONS -> StationsScreen(engine, db, actions, compactTitle = panelLayout)
                                     Tab.PLAYING -> NowPlayingScreen(engine, db, actions, chipOnLeft = right, taOn = settings.trafficAnnouncements)
-                                    Tab.RECENT -> RecentScreen(engine, db, actions, compactTitle = panelLayout)
-                                    Tab.SETTINGS -> SettingsScreen(settings, db, actions, compactTitle = panelLayout, logoStatus = logoStatus, panelFits = panelFits)
+                                    Tab.SETTINGS -> SettingsScreen(settings, db, actions, compactTitle = panelLayout, logoStatus = logoStatus)
                                 }
                             }
                         }
@@ -250,34 +253,17 @@ private fun PageBackground(npGlow: () -> Float) {
     })
 }
 
-@Composable
-private fun Clock(size: Int) {
-    val format = rememberTimeFormatter()
-    Text(format(LocalNow.current), color = LocalDabColors.current.text, fontSize = size.sp, fontWeight = FontWeight.Medium)
-}
-
 /**
- * Navigation rail, the same in both layouts: icons only, no labels (owner, 2026-09-28; the design handoff had a labelled,
- * filled rail for layout 1b). Fading divider on the content side.
+ * The three main destinations stay icons-only in both layouts. The player remains reachable from its panel.
  */
 @Composable
 private fun Rail(tab: Tab, right: Boolean, onSelect: (Tab) -> Unit) {
-    val c = LocalDabColors.current
     val night = LocalNight.current
     BoxWithConstraints(Modifier.width(RAIL_W).fillMaxHeight()) {
-        // every tab always fits, no scrolling: 92 dp each where there's room (the Dudu3), smaller on a shorter screen
-        // (a 1024×600 unit: 64). Where they'd get smaller than RAIL_ITEM_MIN, the clock makes room for them.
-        val n = Tab.entries.size
-        val withClock = (maxHeight - RAIL_FIXED) / n
-        val showClock = withClock >= RAIL_ITEM_MIN
-        val item = (if (showClock) withClock else (maxHeight - RAIL_FIXED_NO_CLOCK) / n).coerceIn(RAIL_ITEM_FLOOR, RAIL_ITEM)
-        Column(Modifier.fillMaxSize().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (showClock) {
-                Clock(24)
-                Spacer(Modifier.height(12.dp))
-            }
-            for (t in Tab.entries) {
+        val item = ((maxHeight - 40.dp - 14.dp * (NAV_TABS.size - 1)) / NAV_TABS.size).coerceIn(RAIL_ITEM_FLOOR, RAIL_ITEM)
+        Column(Modifier.fillMaxSize().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+            for (t in NAV_TABS) {
                 val active = t == tab
                 // tab colours in both themes (owner, 2026-09-28); by day a bit darker, so amber and green read on white
                 val tint = when { active -> Accent.onAccent; night -> t.color.copy(alpha = 0.7f); else -> lerp(t.color, Color.Black, 0.22f) }
@@ -292,20 +278,12 @@ private fun Rail(tab: Tab, right: Boolean, onSelect: (Tab) -> Unit) {
                 }
             }
         }
-        Canvas(Modifier.fillMaxHeight().width(1.dp).align(if (right) Alignment.CenterStart else Alignment.CenterEnd)) {
-            drawRect(Brush.verticalGradient(0f to Color.Transparent, 48f / size.height to c.neutral800,
-                1f - 48f / size.height to c.neutral800, 1f to Color.Transparent))
-        }
     }
 }
 
 private val RAIL_ITEM = 92.dp
-private val RAIL_ITEM_MIN = 56.dp
 /** Only so a tab never gets absurd in a tiny window (split screen); the rail never scrolls. */
 private val RAIL_ITEM_FLOOR = 24.dp
-/** The rail without its tabs: top padding, clock, spacer, the gaps between them all, a bottom margin. */
-private val RAIL_FIXED = 20.dp + 32.dp + 12.dp + 14.dp * (Tab.entries.size + 1) + 12.dp
-private val RAIL_FIXED_NO_CLOCK = 20.dp + 14.dp * (Tab.entries.size - 1) + 12.dp
 
 /**
  * What the player says while the signal is gone. During a following round it doesn't name channels: failed tunes
@@ -378,6 +356,9 @@ private fun PlayerPanel(e: EngineState, db: Snapshot, a: RadioActions, width: Dp
     val lines = nowLines(e)
     BoxWithConstraints(
         Modifier.width(width).fillMaxHeight()
+            .padding(horizontal = 8.dp, vertical = 16.dp)
+            .shadow(20.dp, RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(c.panelFrom, c.panelMid, c.panelTo), start = Offset(0f, 0f), end = Offset(300f, 900f)))
             .padding(28.dp),
     ) {

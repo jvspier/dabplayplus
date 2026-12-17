@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
                         shareDiagnostics = { app.diagnosticsExport.share(this) },
                         diagnosticsFileName = app.diagnosticsExport::fileName,
                         saveDiagnostics = app.diagnosticsExport::saveTo,
+                        setStationListSkip = e::setStationListSkip,
                     )
                 }
                 val logos by app.logos.state.collectAsStateWithLifecycle()
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
      * A swipe from an edge shows them for a moment. Off: they stay. Either way AppShell fits the app inside whatever
      * bars are on screen, so a head unit that shows them anyway never covers anything.
      */
-    private var fullScreen = true
+    private var fullScreen = false
 
     private fun applySystemBars() {
         // Before Android 11 the edge-to-edge setup asks for "stable" insets: the bars' space as if they were always

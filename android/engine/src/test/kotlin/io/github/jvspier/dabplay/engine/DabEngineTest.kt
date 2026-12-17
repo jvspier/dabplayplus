@@ -29,8 +29,11 @@ class DabEngineTest {
     @Volatile private var trafficOn = false
 
     private val radio538 = TestService(0x83C7, "538", subchannel = 2)
+    private val qmusic = TestService(0x8889, "Qmusic", subchannel = 3)
     private val traffic = TestService(0x8888, "Verkeer", subchannel = 7)
     private val key538 = ServiceKey(0xE3, 0x83C7)
+    private val keyQmusic = ServiceKey(0xE3, 0x8889)
+    private val keyVerkeer = ServiceKey(0xE3, 0x8888)
     private val k11C = 220352
     private val k12C = 227360
 
@@ -69,6 +72,30 @@ class DabEngineTest {
         assertEquals(Reception.GOOD, e.state.value.reception)
         assertEquals(4, e.state.value.signalBars)
         assertEquals(0, audios.last().silenceMs)                // no lost AUs on a clean broadcast
+    }
+
+    @Test fun skipFollowsTheActiveBrowseSection() {
+        val services = listOf(radio538, qmusic, traffic)
+        store.applyScan(listOf(stored(0x8008, "11C", k11C, *services.toTypedArray())), setOf("11C"))
+        store.toggleFavourite(key538)
+        store.toggleFavourite(keyQmusic)
+        val tuner = ScriptedTuner(mutableMapOf(k11C to Broadcast.fic(0x8008, "Mux 11C", services)))
+        val e = engine(FakeDrivers { tuner })
+        e.startPlaying(key538)
+
+        e.setStationListSkip(true)
+        e.skip(-1)
+        await("previous station in the full list") { e.state.value.current?.key == keyVerkeer }
+        e.skip(+1)
+        await("next station in the full list") { e.state.value.current?.key == key538 }
+        e.skip(+1)
+        await("last station in the full list") { e.state.value.current?.key == keyQmusic }
+
+        e.setStationListSkip(false)
+        e.skip(+1)
+        await("next favorite") { e.state.value.current?.key == key538 }
+        e.skip(-1)
+        await("previous favorite") { e.state.value.current?.key == keyQmusic }
     }
 
     @Test fun followsTheStationWhenItsMultiplexIsLost() {

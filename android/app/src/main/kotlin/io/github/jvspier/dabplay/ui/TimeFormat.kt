@@ -12,15 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import io.github.jvspier.dabplay.data.ClockFormat
-import java.text.SimpleDateFormat
-import java.util.Locale
 import java.util.TimeZone
-
-val LocalClockFormat = staticCompositionLocalOf { ClockFormat.SYSTEM }
 
 /** Wall-clock time, updated on the minute (see [rememberNow]); only what reads it recomposes. */
 val LocalNow = compositionLocalOf { System.currentTimeMillis() }
@@ -45,19 +39,14 @@ fun rememberNow(): Long {
     return now
 }
 
-/** Time of day as the user wants it: Android's 12/24-hour setting, or forced 12h / 24h (Settings → Clock). */
+/** Time of day using Android's 12/24-hour setting. */
 @Composable
 fun rememberTimeFormatter(): (Long) -> String {
     val ctx = LocalContext.current
-    val mode = LocalClockFormat.current
-    LocalNow.current                                    // re-read the 12/24-hour setting whenever the time is updated
+    LocalNow.current                                    // re-read the system clock settings whenever the time is updated
     val system24 = DateFormat.is24HourFormat(ctx)
-    return remember(mode, system24, ctx) {
-        val f = when (mode) {
-            ClockFormat.SYSTEM -> DateFormat.getTimeFormat(ctx)
-            ClockFormat.H12 -> SimpleDateFormat("h:mm a", Locale.getDefault())
-            ClockFormat.H24 -> SimpleDateFormat("HH:mm", Locale.getDefault())
-        }
+    return remember(system24, ctx) {
+        val f = DateFormat.getTimeFormat(ctx)
         // a DateFormat keeps the zone it was made in: set the current one each time
         { t: Long -> f.timeZone = TimeZone.getDefault(); f.format(t) }
     }

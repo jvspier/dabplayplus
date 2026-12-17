@@ -9,18 +9,14 @@ import kotlinx.coroutines.flow.update
 enum class DisplayMode { DAY, AUTO, NIGHT }
 /** The tint behind everything (Settings → Background); each has a day and a night version (owner, 2026-10-19). */
 enum class BackgroundStyle { DUSK, OCEAN, EMBER, AURORA }
-enum class LayoutVariant { BAR, PANEL }          // design 1a (mini player bar) / 1b (docked player panel)
 enum class DriverSide { LEFT, RIGHT }
-enum class ClockFormat { SYSTEM, H12, H24 }      // SYSTEM follows Android's 12/24-hour setting
 
 data class Settings(
     val display: DisplayMode = DisplayMode.AUTO,
-    val layout: LayoutVariant = LayoutVariant.BAR,
     val driverSide: DriverSide = defaultDriverSide(),
     val resumeOnStart: Boolean = true,
     val downloadLogos: Boolean = true,
     val followStation: Boolean = true,
-    val clock: ClockFormat = ClockFormat.SYSTEM,
     /** Switch to traffic announcements on the same multiplex (off by default: owner, 2026-09-28). Alarms always. */
     val trafficAnnouncements: Boolean = false,
     /**
@@ -32,8 +28,8 @@ data class Settings(
     val background: BackgroundStyle = BackgroundStyle.DUSK,
     /** Black behind everything while the night theme is on, whatever [background]; off by default (not for everyone). */
     val pureBlackAtNight: Boolean = false,
-    /** The head unit's own bars hidden (on, the default) or kept, with the app fitted next to them (owner, issue #2). */
-    val fullScreen: Boolean = true,
+    /** The head unit's own bars hidden or kept, with the app fitted next to them (owner, issue #2). */
+    val fullScreen: Boolean = false,
 )
 
 /** Countries that drive on the left, so the driver sits on the right and the controls belong on the right. */
@@ -51,12 +47,13 @@ class SettingsStore(context: Context) {
     fun update(f: (Settings) -> Settings) {
         _state.update(f)
         val s = _state.value
-        prefs.edit().putString("display", s.display.name).putString("layout", s.layout.name)
+        prefs.edit().putString("display", s.display.name)
             .putString("driverSide", s.driverSide.name).putBoolean("resumeOnStart", s.resumeOnStart)
             .putBoolean("downloadLogos", s.downloadLogos).putBoolean("followStation", s.followStation)
-            .putString("clock", s.clock.name).putBoolean("trafficAnnouncements", s.trafficAnnouncements)
+            .putBoolean("trafficAnnouncements", s.trafficAnnouncements)
             .putBoolean("startWithCar", s.startWithCar).putString("background", s.background.name)
-            .putBoolean("pureBlackAtNight", s.pureBlackAtNight).putBoolean("fullScreen", s.fullScreen).apply()
+            .putBoolean("pureBlackAtNight", s.pureBlackAtNight).putBoolean("fullScreen", s.fullScreen)
+            .putBoolean("fullScreenPreferenceInitialized", true).apply()
     }
 
     private fun load(): Settings {
@@ -64,17 +61,20 @@ class SettingsStore(context: Context) {
         fun <E : Enum<E>> e(key: String, def: E, parse: (String) -> E) = prefs.getString(key, null)?.let { runCatching { parse(it) }.getOrNull() } ?: def
         return Settings(
             display = e("display", d.display, DisplayMode::valueOf),
-            layout = e("layout", d.layout, LayoutVariant::valueOf),
             driverSide = e("driverSide", d.driverSide, DriverSide::valueOf),
             resumeOnStart = prefs.getBoolean("resumeOnStart", d.resumeOnStart),
             downloadLogos = prefs.getBoolean("downloadLogos", d.downloadLogos),
             followStation = prefs.getBoolean("followStation", d.followStation),
-            clock = e("clock", d.clock, ClockFormat::valueOf),
             trafficAnnouncements = prefs.getBoolean("trafficAnnouncements", d.trafficAnnouncements),
             startWithCar = prefs.getBoolean("startWithCar", d.startWithCar),
             background = e("background", d.background, BackgroundStyle::valueOf),
             pureBlackAtNight = prefs.getBoolean("pureBlackAtNight", d.pureBlackAtNight),
-            fullScreen = prefs.getBoolean("fullScreen", d.fullScreen),
+            // Older builds saved the default along with any unrelated setting; migrate those installs to the new default.
+            fullScreen = if (prefs.getBoolean("fullScreenPreferenceInitialized", false)) {
+                prefs.getBoolean("fullScreen", d.fullScreen)
+            } else {
+                d.fullScreen
+            },
         )
     }
 }
