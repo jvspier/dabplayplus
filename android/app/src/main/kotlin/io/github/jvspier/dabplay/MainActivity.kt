@@ -10,6 +10,9 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.widget.Toast
 import io.github.jvspier.dabplay.data.StationStore
@@ -152,6 +155,25 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         findDongle(ask = false)                              // back in front: attach if it's there and allowed
+        lookUntil = SystemClock.uptimeMillis() + LOOK_FOR_MS
+        handler.removeCallbacks(lookAgain); handler.postDelayed(lookAgain, LOOK_EVERY_MS)
+    }
+
+    override fun onPause() { handler.removeCallbacks(lookAgain); super.onPause() }
+
+    /**
+     * Opened by the head unit at a car start (the Dudu3's own "auto start app"), the radio can be on screen before the
+     * dongle is on the USB bus, and nothing tells us when it shows up. So for a while after coming to the front, look
+     * again every second: only Android's device list, nothing is sent to the dongle.
+     */
+    private val handler = Handler(Looper.getMainLooper())
+    private var lookUntil = 0L
+    private val lookAgain = object : Runnable {
+        override fun run() {
+            if (app.engine.state.value.dongle) return
+            findDongle(ask = false)
+            if (SystemClock.uptimeMillis() < lookUntil) handler.postDelayed(this, LOOK_EVERY_MS)
+        }
     }
 
     private fun findDongle(ask: Boolean = true) {
@@ -163,6 +185,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(lookAgain)
         unregisterReceiver(receiver)
         controller?.let { MediaController.releaseFuture(it) }
         super.onDestroy()
@@ -170,5 +193,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val ACTION_PERMISSION = "io.github.jvspier.dabplay.USB_PERMISSION"
+        /** How long after coming to the front a dongle that isn't there yet is looked for, and how often. */
+        const val LOOK_FOR_MS = 30_000L
+        const val LOOK_EVERY_MS = 1000L
     }
 }

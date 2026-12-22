@@ -4,6 +4,12 @@ What changed in each version of DABplay+, newest first. Each version's APK is on
 [release page](https://github.com/jvspier/dabplayplus/releases); every version installs over the previous one and keeps
 your stations, favourites and settings.
 
+## [1.4.2] - 2026-12-22
+
+### Fixed
+- When the head unit opens DABplay+ at a car start before the DAB dongle is ready, the app now finds the dongle as soon
+  as it shows up, instead of saying "DAB dongle not connected" until you switch apps and back.
+
 ## [1.4.1] - 2026-11-06
 
 ### New
