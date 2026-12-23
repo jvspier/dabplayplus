@@ -79,7 +79,7 @@ import io.github.jvspier.dabplay.ui.theme.LocalDabColors
 
 /** Favourites: the first page (8 tiles in 1a, 6 in 1b) needs no scrolling; more favourites scroll with row snapping. */
 @Composable
-fun HomeScreen(e: EngineState, db: Snapshot, a: RadioActions, compactTitle: Boolean, onBrowse: () -> Unit) {
+fun HomeScreen(e: EngineState, db: Snapshot, a: RadioActions, compactTitle: Boolean, allowHomeFavouriteRemoval: Boolean, onBrowse: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Favorites", compactTitle)
         val favs = db.favouriteStations
@@ -89,7 +89,7 @@ fun HomeScreen(e: EngineState, db: Snapshot, a: RadioActions, compactTitle: Bool
                 db.stations.isEmpty() && !e.dongle && e.notResponding -> EmptyHint(NOT_RESPONDING)
                 db.stations.isEmpty() && !e.dongle -> EmptyHint("Connect the DAB dongle to find stations")
                 db.stations.isEmpty() -> EmptyHint(e.scan?.let { "Scanning ${it.channel}…" } ?: "No stations yet: tap Scan on the Stations tab")
-                else -> FavouritesGrid(favs, db.favourites, e, a, listTiles = compactTitle, onBrowse = onBrowse)
+                else -> FavouritesGrid(favs, db.favourites, e, a, listTiles = compactTitle, allowHomeFavouriteRemoval = allowHomeFavouriteRemoval, onBrowse = onBrowse)
             }
         }
     }
@@ -102,7 +102,7 @@ fun HomeScreen(e: EngineState, db: Snapshot, a: RadioActions, compactTitle: Bool
  */
 @Composable
 private fun FavouritesGrid(favs: List<Station>, favKeys: List<ServiceKey>, e: EngineState, a: RadioActions, listTiles: Boolean,
-                           onBrowse: () -> Unit) {
+                           allowHomeFavouriteRemoval: Boolean, onBrowse: () -> Unit) {
     val rows = if (listTiles) 3 else 2
     val gap = if (listTiles) 14.dp else 16.dp
     val order = remember { mutableStateListOf<Station>() }
@@ -212,8 +212,8 @@ private fun FavouritesGrid(favs: List<Station>, favKeys: List<ServiceKey>, e: En
                 Box(m) {
                     val playing = st.key == e.current?.key
                     val play = { if (tapOk()) a.play(st.key) }
-                    val heart = { if (tapOk()) a.toggleFavourite(st.key) }
-                    if (listTiles) ListTile(st, playing, e.playing, tileH, play, heart) else GridTile(st, playing, e.playing, tileH, play, heart)
+                    val onToggleFavourite = { if (tapOk()) a.toggleFavourite(st.key) }
+                    if (listTiles) ListTile(st, playing, e.playing, tileH, play, if (allowHomeFavouriteRemoval) onToggleFavourite else null) else GridTile(st, playing, e.playing, tileH, play, if (allowHomeFavouriteRemoval) onToggleFavourite else null)
                 }
             }
             items(addTiles, key = { "add$it" }, contentType = { "add" }) { AddTile(tileH, onBrowse) }
@@ -235,7 +235,7 @@ private fun Modifier.tileBackground(playing: Boolean): Modifier {
  * two-line name under the logo (a phone, a 1024×600 unit) gets one line, and below that a smaller logo.
  */
 @Composable
-private fun GridTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onPlay: () -> Unit, onHeart: () -> Unit) {
+private fun GridTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onPlay: () -> Unit, onHeart: (() -> Unit)?) {
     val c = LocalDabColors.current
     val short = h < 184.dp                                    // 18 + logo 80 + 8 + two lines of 30 + 18
     val tiny = h < 114.dp                                     // not even a 40 dp logo above one line (split screen): name only
@@ -244,8 +244,10 @@ private fun GridTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onP
         if (!tiny) StationLogo(st.label, st.key, logo)
         // the heart gets a 64 dp touch target, drawn where the 30 dp icon was (17 dp of it reaching into the padding)
         Row(Modifier.align(Alignment.TopEnd).offset(x = 17.dp, y = (-17).dp), verticalAlignment = Alignment.CenterVertically) {
-            if (isCurrent) Waveform(audio, 26.dp)             // the heart box's own margin is the gap
-            Box(Modifier.size(64.dp).pressable(onHeart), contentAlignment = Alignment.Center) { HeartIcon(true, 30.dp) }
+            if (onHeart != null) {
+                if (isCurrent) Waveform(audio, 26.dp)         // the heart box's own margin is the gap
+                Box(Modifier.size(64.dp).pressable(onHeart), contentAlignment = Alignment.Center) { HeartIcon(true, 30.dp) }
+            } else if (isCurrent) Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) { Waveform(audio, 26.dp) }
         }
         Text(st.label, color = if (isCurrent) c.liveSub else c.text, fontSize = if (short) 22.sp else 26.sp, fontWeight = FontWeight.Medium,
             maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 30.sp,
@@ -255,7 +257,7 @@ private fun GridTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onP
 
 /** 1b tile: logo 96, name 22/500, heart + waveform in a column on the right. */
 @Composable
-private fun ListTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onPlay: () -> Unit, onHeart: () -> Unit) {
+private fun ListTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onPlay: () -> Unit, onHeart: (() -> Unit)?) {
     val c = LocalDabColors.current
     Row(Modifier.fillMaxWidth().height(h).tileBackground(isCurrent).pressable(onPlay).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -263,8 +265,10 @@ private fun ListTile(st: Station, isCurrent: Boolean, audio: Boolean, h: Dp, onP
         Text(st.label, color = if (isCurrent) c.liveSub else c.text, fontSize = 22.sp, fontWeight = FontWeight.Medium,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).pressable(onHeart), contentAlignment = Alignment.Center) { HeartIcon(true, 26.dp) }
-            if (isCurrent) Waveform(audio, 24.dp)
+            if (onHeart != null) {
+                Box(Modifier.size(56.dp).pressable(onHeart), contentAlignment = Alignment.Center) { HeartIcon(true, 26.dp) }
+                if (isCurrent) Waveform(audio, 24.dp)
+            } else if (isCurrent) Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Waveform(audio, 24.dp) }
         }
     }
 }
