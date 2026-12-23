@@ -169,7 +169,7 @@ fun AppShell(engine: EngineState, db: Snapshot, settings: Settings, actions: Rad
                         Crossfade(tab, Modifier.weight(1f).fillMaxWidth(), animationSpec = tween(180), label = "tab") { t ->
                             saved.SaveableStateProvider(t.name) {
                                 when (t) {
-                                    Tab.HOME -> HomeScreen(engine, db, actions, compactTitle = panelLayout, onBrowse = { tab = Tab.STATIONS })
+                                    Tab.HOME -> HomeScreen(engine, db, actions, compactTitle = panelLayout, allowHomeFavouriteRemoval = settings.allowHomeFavouriteRemoval, onBrowse = { tab = Tab.STATIONS })
                                     Tab.STATIONS -> StationsScreen(engine, db, actions, compactTitle = panelLayout)
                                     Tab.PLAYING -> NowPlayingScreen(engine, db, actions, chipOnLeft = right, taOn = settings.trafficAnnouncements)
                                     Tab.RECENT -> RecentScreen(engine, db, actions, compactTitle = panelLayout)

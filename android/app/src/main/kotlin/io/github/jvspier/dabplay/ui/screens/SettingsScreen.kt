@@ -170,6 +170,7 @@ private fun SettingsList(s: Settings, db: Snapshot, a: RadioActions, compact: Bo
             SettingRow(PhosphorIcons.Fill.Heart, Accent.pink, tile, "Edit favorites", "${db.favourites.size} of ${StationStore.MAX_FAVOURITES} · or long-press a tile on Home and drag it", onClick = onEditFavourites) {
                 Icon(PhosphorIcons.Fill.CaretRight, null, tint = LocalDabColors.current.neutral400, modifier = Modifier.size(30.dp))
             }
+            SettingRow(PhosphorIcons.Fill.Heart, Accent.pink, tile, "Manage favorites on Home", if (s.allowHomeFavouriteRemoval) "On · remove stations right from the Home screen" else "Off · use Settings to remove favorites") { DabSwitch(s.allowHomeFavouriteRemoval) { v -> a.updateSettings { it.copy(allowHomeFavouriteRemoval = v) } } }
             SettingRow(PhosphorIcons.Fill.ArrowsClockwise, Accent.orange, tile, "Follow station", "Switch to a stronger signal of the same station") {
                 DabSwitch(s.followStation) { v -> a.updateSettings { it.copy(followStation = v) } }
             }
